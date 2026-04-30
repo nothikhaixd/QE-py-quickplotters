@@ -33,7 +33,7 @@ The `extract_sym.ps1` and its similar python file does the same function.
 
 for the qe-file-gen.py, this does not have a GUI, so you have to input the parameters yourself following the steps in the python script. Also, to disable some parameters, you may have to go to the "generation engine" and comment "!" on whichever you want to disable. (hopefully I may or may not make a GUI for this)
 
-for optic-spectra-gui.py, it expects you to put in ~.chi.dat and ~.S.dat. The equation for absorption used for that is by using
+for optic-spectra-gui.py, it expects you to put in ~.plot_Chi.dat and ~.plot_S.dat. The equation for absorption used for that is by using
 
 $$ \alpha(\omega) = \sqrt{2} \frac{\omega_{osc}}{c} \left( \sqrt{\varepsilon_r^2(\omega)-\varepsilon_i^2(\omega)}-\varepsilon_r(\omega) \right)^{1/2} $$
 
