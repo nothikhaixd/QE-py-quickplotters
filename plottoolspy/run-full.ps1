@@ -1,0 +1,159 @@
+#/      \____/      \____/      \____/      \____/      \____/      \____/      \____/
+#\      /    \      /    \      /    \      /    \      /    \      /    \      /    \
+# \____/      \____/      \____/      \____/      \____/      \____/      \____/      \_
+# /    \      /    \      /    \      /    \      /    \      /    \      /    \      /
+#/      \____/      \____/      \____/      \____/      \____/      \____/      \____/
+
+
+#  ██████╗    ███████╗       ██████╗ ██╗   ██╗███╗   ██╗
+# ██╔═══██╗   ██╔════╝       ██╔══██╗██║   ██║████╗  ██║
+# ██║   ██║   █████╗         ██████╔╝██║   ██║██╔██╗ ██║
+# ██║▄▄ ██║   ██╔══╝         ██╔══██╗██║   ██║██║╚██╗██║
+# ╚██████╔╝██╗███████╗██╗    ██║  ██║╚██████╔╝██║ ╚████║
+#  ╚══▀▀═╝ ╚═╝╚══════╝╚═╝    ╚═╝  ╚═╝ ╚═════╝ ╚═╝  ╚═══╝
+
+# SCRIPT AUTHOR:    KHAIRIN ZAINURIN
+# VERSION:          1.0
+
+# this script uses the QE 7.5.1 github fork with Windows Binaries, 
+# so this generator is tailored on that version. 
+
+# You may need to adjust the paths and parameters if you are using a 
+# different version of QE.
+
+# this script also assumes you are using OneMPI for parallelization.
+
+# for vc-relax and relax, you will need to do it manually for now.
+# I will add the automation for that in the future.
+
+# to manually run a command with output showing;
+# mpiexec -np 'n' 'exe' -nk 'p' < ".\file" | Tee-Object -Filepath ".\file.out"
+
+
+# for now this version, you have to do 1vr (or 1r) manually,
+# then run this script.
+
+#╔══════════════════════════════════════════════════════════════════════╗#
+#║      BIN DIRECTORY                                                   ║#
+#╚══════════════════════════════════════════════════════════════════════╝#
+$PW          = "C:\qe-7.5-win-oneapi-msmpi-libxc\bin\pw.exe"
+$DOS         = "C:\qe-7.5-win-oneapi-msmpi-libxc\bin\dos.exe"
+$PDOS        = "C:\qe-7.5-win-oneapi-msmpi-libxc\bin\projwfc.exe"
+$BANDS       = "C:\qe-7.5-win-oneapi-msmpi-libxc\bin\bands.exe"
+
+#╔══════════════════════════════════════════════════════════════════════╗#
+#║      CONFIGURATION                                                   ║#
+#╚══════════════════════════════════════════════════════════════════════╝#
+$PREFIX      = "UNIT-PBE+U"  # with qe-file-gen "prefix-V.in" -version
+$V           = "3"           # <-- version label for output files.
+$PDOS_FOLDER = "PDOS_Results_v$V"
+
+#╔══════════════════════════════════════════════════════════════════════╗#
+#║      MPI CONFIGURATION                                               ║#
+#╚══════════════════════════════════════════════════════════════════════╝#
+$MPItype     = "mpiexec"        # <-- your MPI execution command
+$CORES       = "6"
+$POOL        = "-npool", "6"
+
+# Windows = mpiexec;
+# Linux   = mpirun; (default usually)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#---|||------SCRIPT BACKBONE---------------------------------------|||---#
+
+# dont edit below this line unless you know what you are doing.
+
+#╔══════════════════════════════════════════════════════════════════════╗#
+#║      HELPER FUNCTIONS                                                ║#
+#╚══════════════════════════════════════════════════════════════════════╝#
+
+# Helper function to run MPI commands
+function Run-QEStep {
+    param($Name, $Exe, $InFile, $OutFile)
+    
+    Write-Host "`n>>> Running $Name..." -ForegroundColor Cyan
+    
+    if (-not (Test-Path $InFile)) {
+        Write-Host "ERROR: Input file $InFile not found!" -ForegroundColor Red
+        return $false
+    }
+
+    # Execute using mpiexec
+    # Note: Use -InFile/OutFile or redirection operators
+    & $MPItype -np $CORES $Exe $POOL -in $InFile | Out-File $OutFile
+    
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "FAILED: $Name encountered an error." -ForegroundColor Red
+        return $false
+    }
+    
+    Write-Host "SUCCESS: $Name finished." -ForegroundColor Green
+    return $true
+}
+
+
+
+#╔══════════════════════════════════════════════════════════════════════╗#
+#║      EXECUTION SEQUENCE                                              ║#
+#╚══════════════════════════════════════════════════════════════════════╝#
+
+$Steps = @(
+    @{ Name="SCF";        Exe=$PW;    In="2s$PREFIX.in"; Out="2s$PREFIX-$V.out" },
+    @{ Name="NSCF";       Exe=$PW;    In="3n$PREFIX.in"; Out="3n$PREFIX-$V.out" },
+    @{ Name="DOS";        Exe=$DOS;   In="4d$PREFIX.in"; Out="4d$PREFIX-$V.out" },
+    @{ Name="PDOS";       Exe=$PDOS;  In="5p$PREFIX.in"; Out="5p$PREFIX-$V.out" },
+    @{ Name="BANDS-PW";   Exe=$PW;    In="6b$PREFIX.in"; Out="6b$PREFIX-$V.out" },
+    @{ Name="BANDS-PLOT"; Exe=$BANDS; In="7b$PREFIX.in"; Out="7b$PREFIX-$V.out" }
+)
+
+# --- NEW: Organize PDOS Files ---
+
+Write-Host "`nOrganizing PDOS files into $PDOS_FOLDER..." -ForegroundColor Cyan
+
+# 1. Create the folder if it doesn't exist
+if (-not (Test-Path $PDOS_FOLDER)) {
+    New-Item -ItemType Directory -Path $PDOS_FOLDER
+}
+
+# 2. Move all files generated by projwfc.x
+# Usually these contain the prefix and end in .pdos_atm#... or are defined in your 'filpdos'
+Move-Item -Path "*pdos_atm*" -Destination $PDOS_FOLDER -ErrorAction SilentlyContinue
+Move-Item -Path "*.pdos_tot" -Destination $PDOS_FOLDER -ErrorAction SilentlyContinue
+
+Write-Host "PDOS files moved successfully." -ForegroundColor Green
+
+
+
+foreach ($Step in $Steps) {
+    $status = Run-QEStep $Step.Name $Step.Exe $Step.In $Step.Out
+    if (-not $status) { 
+        Write-Host "`nScript stopped due to error." -ForegroundColor Yellow
+        pause
+        exit 
+    }
+}
+
+Write-Host "`nAll tasks completed successfully!" -ForegroundColor Magenta
+pause
+
+
+#/      \____/      \____/      \____/      \____/      \____/      \____/      \____/
+#\      /    \      /    \      /    \      /    \      /    \      /    \      /    \
+# \____/      \____/      \____/      \____/      \____/      \____/      \____/      \_
+# /    \      /    \      /    \      /    \      /    \      /    \      /    \      /
+#/      \____/      \____/      \____/      \____/      \____/      \____/      \____/
